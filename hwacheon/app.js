@@ -65,8 +65,8 @@ const Sync = {
   get(k) { return LS.get('sh_' + k, {}); },
   put(k, patch) { LS.set('sh_' + k, merge(this.get(k), patch)); if (this.st === 'on') this.F.setDoc(this.F.doc(this.db, 'trips', this.id, 'meta', k), patch, { merge: true }).catch(e => this.fail(e)); },
   exps() { return LS.get('exp', []); },
-  saveExp(x) { const l = this.exps().filter(e => e.id !== x.id); l.push(x); LS.set('exp', l); if (this.st === 'on') this.F.setDoc(this.F.doc(this.db, 'trips', this.id, 'expenses', x.id), x).catch(e => this.fail(e)); },
-  delExp(id) { LS.set('exp', this.exps().filter(e => e.id !== id)); if (this.st === 'on') this.F.deleteDoc(this.F.doc(this.db, 'trips', this.id, 'expenses', id)).catch(e => this.fail(e)); },
+  saveExp(x) { const l = this.exps().filter(e => e.id !== x.id); if (this.st !== 'on') x._p = 1; else delete x._p; l.push(x); LS.set('exp', l); if (this.st === 'on') this.F.setDoc(this.F.doc(this.db, 'trips', this.id, 'expenses', x.id), x).catch(e => this.fail(e)); },
+  delExp(id) { LS.set('exp', this.exps().filter(e => e.id !== id)); if (this.st !== 'on') LS.set('delp', [...LS.get('delp', []), id]); if (this.st === 'on') this.F.deleteDoc(this.F.doc(this.db, 'trips', this.id, 'expenses', id)).catch(e => this.fail(e)); },
   fail(e) {
     const c = e?.code || ''; this.st = 'err';
     this.msg = /permission/.test(c) ? '資料庫沒有開放這本帳，請軒宇檢查 Firebase 規則' : /operation-not|admin-restricted/.test(c) ? 'Firebase 沒有開啟匿名登入' : /network|unavailable/.test(c) || !navigator.onLine ? '現在沒有網路，資料先存在這支手機' : '同步暫時連不上，資料先存在這支手機';
@@ -91,20 +91,34 @@ const Sync = {
       this.st = 'on';
       this.un.push(F.onSnapshot(col('members'), s => { this.people = s.docs.map(d => d.data().name); refresh(['ledger']); }, bad));
       let first = true;
-      this.un.push(F.onSnapshot(col('expenses'), s => {
-        const cloud = s.docs.map(d => d.data()), ids = new Set(cloud.map(x => x.id));
-        if (first && !s.metadata.fromCache) { first = false; if (LS.get('expSeen') !== this.id) { this.exps().filter(x => !ids.has(x.id)).forEach(x => { cloud.push(x); F.setDoc(p('expenses', x.id), x).catch(bad); }); LS.set('expSeen', this.id); } }
-        else if (first) return;
+      this.un.push(F.onSnapshot(col('expenses'), { includeMetadataChanges: true }, s => {
+        if (first && s.metadata.fromCache) return;
+        let cloud = s.docs.map(d => d.data());
+        if (first) {
+          first = false; const gone = LS.get('delp', []); LS.set('delp', []);
+          gone.forEach(id => F.deleteDoc(p('expenses', id)).catch(bad)); cloud = cloud.filter(x => !gone.includes(x.id));
+          this.exps().filter(x => x._p).forEach(({ _p, ...x }) => { cloud = [...cloud.filter(e => e.id !== x.id), x]; F.setDoc(p('expenses', x.id), x).catch(bad); });
+        }
+        if (JSON.stringify(cloud) === JSON.stringify(this.exps())) return;
         LS.set('exp', cloud); refresh(['ledger']);
       }, bad));
+      const seen = {};
       for (const k of KEYS) this.un.push(F.onSnapshot(p('meta', k), s => {
         if (s.exists()) { LS.set('sh_' + k, s.data()); refresh({ sched: ['home', 'plan'], hotel1: ['home', 'hotel'], fish: ['mission'], roll: ['roll', 'home'], fund: ['ledger'] }[k]); }
-        else if (!s.metadata.fromCache && Object.keys(this.get(k)).length) F.setDoc(p('meta', k), this.get(k), { merge: true }).catch(bad);
+        else if (!s.metadata.fromCache && Object.keys(this.get(k)).length) { if (seen[k]) { LS.set('sh_' + k, {}); refresh(['home', 'plan', 'hotel', 'mission', 'roll', 'ledger']); } else F.setDoc(p('meta', k), this.get(k), { merge: true }).catch(bad); }
+        seen[k] = 1;
       }, bad));
       refresh(['ledger', 'home']); toast('同步成功，兩家人看到同一份');
     } catch (e) { this.fail(e); }
   },
-  leave(keep) { this.un.forEach(u => u()); this.un = []; this.st = 'off'; this.people = []; if (!keep) { LS.set('code', ''); refresh(['ledger']); } }
+  leave(keep) {
+    if (!keep && this.st === 'on') { this.F.deleteDoc(this.F.doc(this.db, 'trips', this.id, 'members', this.me)).catch(() => { }); LS.set('exp', []); KEYS.forEach(k => LS.set('sh_' + k, {})); }
+    this.un.forEach(u => u()); this.un = []; this.st = 'off'; this.people = []; if (!keep) { LS.set('code', ''); refresh(['ledger']); }
+  },
+  wipe() {
+    if (this.st === 'on') { const d = (...a) => this.F.deleteDoc(this.F.doc(this.db, 'trips', this.id, ...a)).catch(e => this.fail(e)); this.exps().forEach(x => d('expenses', x.id)); KEYS.forEach(k => d('meta', k)); }
+    LS.set('exp', []); LS.set('delp', []); KEYS.forEach(k => LS.set('sh_' + k, {}));
+  }
 };
 const syncTag = () => ({ on: '<span class="tag ok">已同步</span>', joining: '<span class="tag y">連線中</span>', err: '<span class="tag r">未同步</span>', off: '<span class="tag">只存這支手機</span>' })[Sync.st];
 const syncHint = () => Sync.st === 'on' ? '' : `<a class="btn s w" href="#/ledger">到「記帳」輸入通行碼，讓兩家同步</a>`;
@@ -228,7 +242,7 @@ ledger: ['記帳', () => {
   return seg + `<section class="card ${S.txt ? 'yel' : ''}"><h2>結算 ${syncTag()}</h2>${l.length ? `<h3>${S.txt}</h3><table><tr><th>家</th><th class="n">該分攤</th><th class="n">已付</th><th class="n">差額</th></tr>${S.fam.map(f => `<tr><td>${f.name}</td><td class="n">${fmt(f.share)}</td><td class="n">${fmt(f.paid)}</td><td class="n">${f.net >= 0 ? '+' : '−'}${fmt(Math.abs(f.net))}</td></tr>`).join('')}</table><p class="sub">單位台幣。總共 NT$${fmt(S.total)}。韓元用記帳當下的匯率換算。</p><details><summary>每個人分攤多少</summary><table>${D.crew.map(c => `<tr><td>${c.name}</td><td class="n">${fmt(S.per[c.id] || 0)}</td></tr>`).join('')}</table></details>` : '<div class="empty">還沒有公帳，按下面記第一筆</div>'}<div class="btns"><button class="btn" data-a="addPub">記一筆公帳</button>${l.length ? '<button class="btn w" data-a="settleShare">傳結算到 LINE</button>' : ''}</div></section>
   <section class="card"><h2>明細</h2>${l.length ? `<table>${[...l].sort((a, b) => b.t - a.t).map(x => row(x)).join('')}</table>` : '<div class="empty">空的</div>'}</section>
   <section class="card"><h2>公積金</h2><p class="sub">兩家先各出一筆放在同一個人身上才需要填。</p><div class="two">${D.fams.map(f => `<label class="f">${f.name}繳了（台幣）<input type="number" inputmode="numeric" data-c="fund" data-k="${f.id}" value="${S.F[f.id] || ''}" placeholder="0"></label>`).join('')}</div><label class="f">錢放在誰家<select data-c="fund" data-k="hold">${D.fams.map(f => `<option value="${f.id}" ${S.hold === f.id ? 'selected' : ''}>${f.name}</option>`).join('')}</select></label></section>
-  <section class="card ice"><h2>兩家同步</h2>${Sync.st === 'on' ? `<p>已連線，${Sync.people.length} 支手機在這一組：${esc([...new Set(Sync.people)].join('、'))}</p><p class="sub">公帳、集合時間、點名、漁獲榜都會一起更新。沒網路時照記，連上後自動補傳。</p><div class="btns"><button class="btn s" data-a="invite">傳邀請連結</button><button class="btn s w" data-a="leave">離開這一組</button></div>` : `<p>第一個人自己取一組通行碼，再傳邀請連結給其他人。輸入同一組的人會看到同一本帳。</p><label class="f">通行碼（6 個字以上）<input type="text" id="code" value="${esc(code)}" autocomplete="off" autocapitalize="off"></label>${Sync.st === 'err' ? `<div class="warn">${esc(Sync.msg)}</div>` : ''}<div class="btns"><button class="btn" data-a="join" ${Sync.st === 'joining' ? 'disabled' : ''}>${Sync.st === 'joining' ? '連線中' : '開始同步'}</button></div><p class="sub">不要用 123456 這種太好猜的。不同步也能記，只是只存在這支手機。</p>`}</section>`;
+  <section class="card ice"><h2>兩家同步</h2>${Sync.st === 'on' ? `<p>已連線，${Sync.people.length} 支手機在這一組：${esc([...new Set(Sync.people)].join('、'))}</p><p class="sub">公帳、集合時間、點名、漁獲榜都會一起更新。沒網路時照記，連上後自動補傳。</p><div class="btns"><button class="btn s" data-a="invite">傳邀請連結</button><button class="btn s w" data-a="leave">離開這一組</button></div>` : `<p>第一個人自己取一組通行碼，再傳邀請連結給其他人。輸入同一組的人會看到同一本帳。</p><label class="f">通行碼（6 個字以上）<input type="text" id="code" value="${esc(code)}" autocomplete="off" autocapitalize="off"></label>${Sync.st === 'err' ? `<div class="warn">${esc(Sync.msg)}</div>` : ''}<div class="btns"><button class="btn" data-a="join" ${Sync.st === 'joining' ? 'disabled' : ''}>${Sync.st === 'joining' ? '連線中' : '開始同步'}</button></div><p class="sub">不要用 123456 這種太好猜的。不同步也能記，只是只存在這支手機。</p>`}</section><div class="btns"><button class="btn s w" data-a="wipeAsk">清空重來（測試完用）</button></div>`;
 }],
 extra: ['費用總覽', () => {
   const g = LS.get('gear', D.gear.map(x => x[2])), sum = D.gear.reduce((a, x, i) => a + x[1] * g[i], 0);
@@ -380,7 +394,9 @@ const A = {
   eS: () => { const item = $('#eI').value.trim(), amt = +$('#eA').value; if (!item) return toast('寫一下買了什麼'); if (!(amt > 0)) return toast('金額要大於 0'); if (!ed.own && !ed.who.length) return toast('至少選一個人分攤'); const cr = $('#eC').value, x = { id: ed.id, item, amt, cur: cr, rate: cr === 'KRW' ? (ed.isNew || ed.cur !== 'KRW' ? rate() : ed.rate || rate()) : 1, day: +$('#eD').value, t: ed.t || Date.now(), by: ed.by || M[me()]?.name || '' }; if (ed.own) LS.set('mine', [...LS.get('mine', []).filter(e => e.id !== x.id), x]); else { x.payer = $('#eP').value; x.who = D.crew.map(c => c.id).filter(i => ed.who.includes(i)); Sync.saveExp(x); } closeModal(); render(true); toast('記好了'); },
   eX: (v, b) => { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = '再按一次刪除'; b.classList.replace('w', 'red'); return; } if (ed.own) LS.set('mine', LS.get('mine', []).filter(e => e.id !== ed.id)); else Sync.delExp(ed.id); closeModal(); render(true); toast('已刪除'); },
   settleShare: () => { const l = Sync.exps(), S = settle(l, Sync.get('fund')); share(`【華川大作戰 結算】\n${S.txt}\n總花費 NT$${fmt(S.total)}\n${S.fam.map(f => `${f.name}：該分攤 ${fmt(f.share)}，已付 ${fmt(f.paid)}`).join('\n')}\n\n明細\n${[...l].sort((a, b) => a.day - b.day || a.t - b.t).map(x => `${x.day ? 'D' + x.day : '行前'} ${x.item} ${x.cur === 'KRW' ? '₩' : 'NT$'}${fmt(x.amt)}（${x.payer === 'fund' ? '公積金' : M[x.payer]?.name + '付'}，${x.who.length} 人分）`).join('\n')}`); },
-  join: () => { if (!me()) { LS.set('pend', $('#code').value.trim()); return pickMe(); } Sync.join($('#code').value); }, leave: () => { Sync.leave(); toast('已離開，資料還在這支手機'); },
+  join: () => { if (!me()) { LS.set('pend', $('#code').value.trim()); return pickMe(); } Sync.join($('#code').value); }, leave: () => { if (!navigator.onLine) return toast('有網路的時候再離開，帳才不會漏傳'); Sync.leave(); toast('已離開。輸入同一組通行碼就能回來'); },
+  wipeAsk: () => modal('清空重來', `<div class="warn">公帳、點名、漁獲、集合時間會全部清掉${Sync.st === 'on' ? '，同一組的每支手機都會清空' : ''}，救不回來。</div><label class="f">確定的話，輸入「清空」兩個字<input type="text" id="wz" autocomplete="off"></label><div class="btns"><button class="btn red" data-a="wipe">全部清空</button><button class="btn w" data-a="close">不要</button></div>`),
+  wipe: () => { if ($('#wz').value.trim() !== '清空') return toast('要先輸入「清空」'); Sync.wipe(); closeModal(); render(true); toast('已清空，重新開始'); },
   invite: () => share('加入華川大作戰的同步，公帳、點名、集合時間會一起更新', base() + '#/join/' + encodeURIComponent(LS.get('code', ''))),
   gear: (v, b) => { const g = LS.get('gear', D.gear.map(x => x[2])); g[v] = Math.max(0, Math.min(20, g[v] + +b.dataset.n)); LS.set('gear', g); render(true); },
   shop: v => { const l = LS.get('shop', []); const x = l.find(e => e.id === v); x.ok = !x.ok; LS.set('shop', l); render(true); }, shopDel: v => { LS.set('shop', LS.get('shop', []).filter(e => e.id !== v)); render(true); }, shopAdd: () => { const t = $('#shopT').value.trim(); if (!t) return toast('先寫要買什麼'); LS.set('shop', [{ id: uid(), t }, ...LS.get('shop', [])]); render(true); },

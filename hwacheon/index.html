@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>華川大作戰｜兩家八口・冰上出勤</title>
+<meta name="description" content="2027/1/21–1/25 韓國華川冰釣、滑雪、樂天世界五天，兩家人的行程手冊">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#e8432e">
+<meta name="color-scheme" content="light">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="img/icon-192.png">
+<link rel="apple-touch-icon" href="img/icon-180.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="華川大作戰">
+<meta property="og:title" content="華川大作戰">
+<meta property="og:description" content="兩家八口・冰上出勤　2027/1/21–1/25">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://liaokurl.github.io/family-map/hwacheon/">
+<meta property="og:image" content="https://liaokurl.github.io/family-map/hwacheon/img/og.jpg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <aside id="side"><a class="brand" href="#/home"><img src="img/logo.webp" alt="華川大作戰"></a><div class="badge" id="ver"></div><nav id="menu" aria-label="功能選單"></nav></aside>
+  <div id="main">
+    <header id="top">
+      <button id="back" aria-label="回上一頁" hidden>‹</button>
+      <h1 id="title"></h1>
+      <div class="clock" title="韓國時間"><small>韓國</small><b id="clock">--:--</b></div>
+      <button id="me" aria-label="切換隊員"></button>
+    </header>
+    <main id="view" tabindex="-1"></main>
+  </div>
+</div>
+<nav id="tabs" aria-label="主要功能"></nav>
+<div id="toast" role="status"></div>
+<div id="modal" hidden></div>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -10,13 +10,14 @@ const LS = {
 const fmt = n => Math.round(n).toLocaleString('en-US');
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const M = Object.fromEntries(D.crew.map(c => [c.id, c]));
-const face = id => `img/crew/${id}.svg`;
+const face = id => `img/crew/${id}.webp`;
+const spotImg = n => `img/spot/${n}.${['plane', 'strawberry', 'icefish', 'ski', 'sauna', 'castle'].includes(n) ? 'webp' : 'svg'}`;
 const nav = q => 'https://map.naver.com/p/search/' + encodeURIComponent(q);
 const ICON = {
-  home: 'img/ic_today.png', plan: 'img/ic_roster.png', ice: 'img/ic_fish.svg', guide: 'img/ic_guide.svg', food: 'img/ic_food.svg', ko: 'img/ic_sign.png',
-  money: 'img/ic_money.svg', ledger: 'img/ic_ledger.svg', shop: 'img/ic_shop.svg', flight: 'img/ic_plane.svg', hotel: 'img/ic_hotel.svg', map: 'img/ic_map.svg',
-  pack: 'img/ic_pack.svg', know: 'img/ic_know.svg', weather: 'img/ic_weather.svg', roll: 'img/ic_roll.svg', mission: 'img/ic_stamp.svg', shoot: 'img/ic_camera.svg',
-  song: 'img/ic_song.svg', sos: 'img/ic_cases.png', extra: 'img/ic_ski.svg', all: 'img/ic_grid.svg'
+  home: 'img/ic_home.webp', plan: 'img/ic_plan.webp', ice: 'img/ic_ice.webp', guide: 'img/ic_guide.svg', food: 'img/ic_food.svg', ko: 'img/ic_ko.webp',
+  money: 'img/ic_money.svg', ledger: 'img/ic_ledger.svg', shop: 'img/ic_shop.svg', flight: 'img/ic_plane.webp', hotel: 'img/ic_hotel.svg', map: 'img/ic_map.webp',
+  pack: 'img/ic_pack.webp', know: 'img/ic_know.svg', weather: 'img/ic_weather.webp', roll: 'img/ic_roll.webp', mission: 'img/ic_mission.webp', shoot: 'img/ic_camera.svg',
+  song: 'img/ic_song.svg', sos: 'img/ic_sos.webp', extra: 'img/ic_ski.webp', all: 'img/ic_grid.webp'
 };
 const spk = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path d="M16.500 9a4 4 0 0 1 0 6M19 6.500a8 8 0 0 1 0 11"/></svg>';
 
@@ -175,27 +176,27 @@ home: ['今日勤務', () => {
   ${fake ? '<div class="note">預覽模式：現在顯示的是 ' + esc(fake.replace('T', ' ')) + ' 的畫面。</div>' : ''}
   ${over ? '<section class="card yel"><h2>任務完成，全員平安返隊</h2><p>照片記得丟相簿，帳記得結清。</p></section>' : left ? `<section class="card yel"><h2>距離起飛</h2><div class="count" id="count"></div><p class="sub">2027/1/21（四）18:10　桃園 → 仁川　TR872</p></section>` : ''}
   <nav class="quick" aria-label="常用功能">${[['roll', '集合點名'], ['ko', '韓語'], ['ice', '冰釣攻略'], ['sos', '緊急'], ['ledger', '記帳'], ['money', '換匯'], ['food', '伙食'], ['song', '主題曲']].map(([k, n]) => `<a href="#/${k}"><img src="${ICON[k]}" alt="">${n}</a>`).join('')}</nav>
-  <section class="card"><h2><img src="img/ic_roster.png" alt="">${t ? '今天' : over ? '最後一天' : '第一天'}：${d.title}</h2><p class="sub">第 ${d.d} 天・${+d.date.slice(5, 7)}/${+d.date.slice(8)}（${d.wd}）・${d.sub}</p>
+  <section class="card"><h2><img src="img/ic_plan.webp" alt="">${t ? '今天' : over ? '最後一天' : '第一天'}：${d.title}</h2><p class="sub">第 ${d.d} 天・${+d.date.slice(5, 7)}/${+d.date.slice(8)}（${d.wd}）・${d.sub}</p>
    <h3>集合時間 ${syncTag()}</h3>${times(d.d)}<p class="sub">領隊公布後填在這裡。${Sync.st === 'on' ? '填一次，兩家手機都會更新。' : ''}</p>
    ${d.items.map((x, i) => `<div>${i + 1}. ${esc(x.t)}<span class="sub">　${esc(x.s)}</span></div>`).join('')}
    <p><span class="tag y">今晚住</span>　${esc(d.hotel ? hotelName(d.hotel) : '自己家')}</p>
    <div class="btns">${link('#/plan/' + d.d, '看完整行程')}${n && n < 8 ? link('#/roll', `還有 ${8 - n} 個人沒到`, 'red') : ''}</div></section>
-  <section class="card"><h2><img src="img/ic_ems.png" alt="">${t ? '今天' : over ? '最後一天' : '第一天'}的天氣</h2>${wxRow(d.wx, d.date, +d.date.slice(5, 7) + '/' + +d.date.slice(8))}<div class="btns">${link('#/weather', '五天天氣', 'w')}${link('#/pack', '打包清單', 'w')}</div></section>
+  <section class="card"><h2><img src="img/ic_weather.webp" alt="">${t ? '今天' : over ? '最後一天' : '第一天'}的天氣</h2>${wxRow(d.wx, d.date, +d.date.slice(5, 7) + '/' + +d.date.slice(8))}<div class="btns">${link('#/weather', '五天天氣', 'w')}${link('#/pack', '打包清單', 'w')}</div></section>
   <section class="card"><h2><img src="${ICON.roll}" alt="">今日班表</h2><p class="sub">八個人每天輪一種工作，隔天自動換班。不滿意就重抽。</p><div class="duty">${D.duties.map((u, i) => { const c = D.crew[(i * 5 + idx * 3) % 8]; return `<div><img src="${face(c.id)}" alt=""><span><b>${c.name}</b><span class="tag y">${u[0]}</span></span><small>${u[1]}</small></div>`; }).join('')}</div><div class="btns"><button class="btn s w" data-a="duty">重抽班表</button></div></section>
   <section class="card ice"><h2>裝到手機桌面</h2><p>裝好之後沒網路也能看。</p><div class="btns"><button class="btn" data-a="install">安裝到桌面</button><button class="btn w" data-a="shareApp">傳給旅伴</button></div></section>`;
 }],
 plan: ['行程勤務表', a => {
   const open = +a || today()?.d || 1, done = LS.get('done', {});
-  return `<div class="note">順序照旅行社行程表。除了航班，行程表沒有寫幾點，每天的時間以領隊公布為準，現場也可能前後調整。</div>` + D.days.map(d => `<section class="card" id="d${d.d}"><button class="dayhead" data-a="day" data-v="${d.d}" aria-expanded="${open === d.d}"><span class="pic"><img src="img/spot/${d.img}.svg" alt=""></span><span><span class="tag" style="background:${d.color}">第 ${d.d} 天・${+d.date.slice(5, 7)}/${+d.date.slice(8)}（${d.wd}）</span><h2>${d.title}</h2><span class="sub">${d.sub}</span></span></button>
+  return `<div class="note">順序照旅行社行程表。除了航班，行程表沒有寫幾點，每天的時間以領隊公布為準，現場也可能前後調整。</div>` + D.days.map(d => `<section class="card" id="d${d.d}"><button class="dayhead" data-a="day" data-v="${d.d}" aria-expanded="${open === d.d}"><span class="pic"><img src="${spotImg(d.img)}" alt=""></span><span><span class="tag" style="background:${d.color}">第 ${d.d} 天・${+d.date.slice(5, 7)}/${+d.date.slice(8)}（${d.wd}）</span><h2>${d.title}</h2><span class="sub">${d.sub}</span></span></button>
   ${open !== d.d ? '' : `<div class="steps" style="margin-top:6px">${d.items.map((x, i) => { const k = d.d + '-' + i; return `<div class="step ${done[k] ? 'done' : ''}"><button class="no" data-a="done" data-v="${k}" aria-label="標記完成：${esc(x.t)}">${done[k] ? '✓' : i + 1}</button><div><h3>${esc(x.t)}</h3><div class="sub">${esc(x.s)}</div><p>${esc(x.d)}</p><div class="btns" style="margin-top:6px">${x.spot ? link('#/guide/' + x.spot, '景點介紹') : ''}${x.food ? link('#/food/' + x.food, '怎麼吃') : ''}${x.go ? link('#/' + x.go, { flight: '航班行李', know: '入境須知', hotel: '飯店', ice: '冰釣攻略', extra: '雪衣試算', pack: '打包清單', shop: '採買清單' }[x.go], 'w') : ''}</div></div></div>`; }).join('')}</div>
   <h3>集合時間</h3>${times(d.d)}<h3>伙食</h3>${d.meals.map(meal).join('')}<p><span class="tag y">住宿</span>　${esc(d.hotel ? hotelName(d.hotel) : '回台灣')}</p>${wxRow(d.wx, d.date, '天氣')}`}</section>`).join('');
 }],
 ice: ['冰釣攻略', () => {
   const I = D.ice;
-  return `<div class="pic-big"><img src="img/spot/icefish.svg" alt="冰釣示意"></div>
+  return `<div class="pic-big"><img src="img/spot/icefish.webp" alt="冰釣示意"></div>
   <section class="card ice"><h2>華川山鱒魚慶典　<span lang="ko" class="name-ko">화천산천어축제</span></h2><table>${I.facts.map(f => `<tr><td class="sub">${f[0]}</td><td>${f[1]}</td></tr>`).join('')}</table><p>我們去的日子：<b>1/22（五）</b>，是平日，人會比週末少。</p><div class="btns">${ext(nav('화천산천어축제'), 'NAVER 地圖')}${link('#/guide/hwacheon', '慶典故事', 'w')}</div></section>
   <section class="card"><h2>怎麼釣</h2><ol class="num">${I.steps.map(s => `<li><h3>${s[0]}</h3>${s[1]}</li>`).join('')}</ol></section>
-  <section class="card"><h2>慶典裡有什麼</h2><p class="sub">各區位置以現場地圖為準。行程含冰釣、烤魚、冰上雪橇和冰雕。</p><div class="grid">${I.zones.map(z => `<div class="tile"><img src="img/${z[2] === 'trout' ? 'food' : 'spot'}/${z[2]}.svg" alt=""><div><b>${z[0]}</b><small>${z[1]}</small></div></div>`).join('')}</div></section>
+  <section class="card"><h2>慶典裡有什麼</h2><p class="sub">各區位置以現場地圖為準。行程含冰釣、烤魚、冰上雪橇和冰雕。</p><div class="grid">${I.zones.map(z => `<div class="tile"><img src="${z[2] === 'trout' ? 'img/food/trout.svg' : spotImg(z[2])}" alt=""><div><b>${z[0]}</b><small>${z[1]}</small></div></div>`).join('')}</div></section>
   <section class="card"><h2>穿什麼上冰</h2><table>${I.wear.map(f => `<tr><td style="white-space:nowrap"><span class="tag i">${f[0]}</span></td><td>${f[1]}</td></tr>`).join('')}</table></section>
   <section class="card yel"><h2>老手提醒</h2>${li(I.tips)}</section>
   <section class="card"><h2>午餐錢怎麼花</h2><p>${I.money}</p></section>
@@ -204,9 +205,9 @@ ice: ['冰釣攻略', () => {
 }],
 guide: ['景點導覽', a => {
   const s = D.spots.find(x => x.id === a);
-  if (!s) return `<p class="sub">照行程順序排，每一個都有介紹、故事和注意事項，也可以按喇叭唸給小孩聽。</p><div class="grid">${D.spots.map(x => `<a class="tile" href="#/guide/${x.id}"><img src="img/spot/${x.img}.svg" alt="" loading="lazy"><div><b>${x.name}</b><small>第 ${x.d} 天　<span lang="ko">${x.ko}</span></small></div></a>`).join('')}</div>`;
+  if (!s) return `<p class="sub">照行程順序排，每一個都有介紹、故事和注意事項，也可以按喇叭唸給小孩聽。</p><div class="grid">${D.spots.map(x => `<a class="tile" href="#/guide/${x.id}"><img src="${spotImg(x.img)}" alt="" loading="lazy"><div><b>${x.name}</b><small>第 ${x.d} 天　<span lang="ko">${x.ko}</span></small></div></a>`).join('')}</div>`;
   const i = D.spots.indexOf(s), pv = D.spots[i - 1], nx = D.spots[i + 1];
-  return `<div class="pic-big"><img src="img/spot/${s.img}.svg" alt=""></div>
+  return `<div class="pic-big"><img src="${spotImg(s.img)}" alt=""></div>
   <section class="card"><h2>${s.name}</h2><div class="name-ko" lang="ko">${s.ko}</div><div class="tags"><span class="tag y">第 ${s.d} 天</span><span class="tag ok" style="white-space:normal">${s.inc}</span></div><p>${esc(s.intro)}</p><div class="btns"><button class="btn s" data-a="read" data-v="${s.id}">唸給我聽</button><button class="btn s w" data-a="bigko" data-v="${esc(s.ko)}" data-z="${esc(s.name)}">韓文大字卡</button>${s.q ? ext(nav(s.q), 'NAVER 地圖', 'i') : ''}</div></section>
   <section class="card yel"><h2>背後的故事</h2><p>${esc(s.story)}</p></section>
   <section class="card"><h2>一定要玩</h2>${li(s.play, 'ice')}</section>
@@ -269,7 +270,7 @@ flight: ['航班與行李', () => {
   <section class="card"><h2>行動電源</h2>${li(D.know[1].l, 'red')}</section>
   <section class="card"><h2>機上</h2>${li(['波音 787，座位 3-3-3。', '不含餐和飲料，也不能帶外食飲料上去，登機前先吃飽。', '同行的座位不一定連在一起，由航空公司安排。', '冬天機上很冷，帶一件外套。', '降落前把電子入境卡的畫面截圖存好。'])}</section>`;
 }],
-hotel: ['住宿', () => D.hotels.map(h => `<section class="card"><div class="pic-big" style="box-shadow:none"><img src="img/spot/${h.img}.svg" alt="" style="max-height:170px"></div><span class="tag y" style="align-self:flex-start">${h.night}</span><h2>${h.name}</h2>${h.ko ? `<div class="name-ko" lang="ko">${h.ko}</div><div lang="ko">${h.addr}</div>` : `<label class="f">確定是哪一間<select data-c="hotel1"><option value="">還沒通知</option>${h.list.map(x => `<option ${Sync.get('hotel1').name === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label>`}${li(h.tips)}${h.ko ? `<div class="btns"><button class="btn s" data-a="taxi" data-v="${h.id}">給計程車司機看</button>${ext(nav(h.q), 'NAVER 地圖', 'i')}</div>` : ''}</section>`).join('') + `<div class="note">金浦的飯店有兩間連在一起。上面的地址是同一個區域，最後以房卡上寫的那一間為準。</div>`],
+hotel: ['住宿', () => D.hotels.map(h => `<section class="card"><div class="pic-big" style="box-shadow:none"><img src="${spotImg(h.img)}" alt="" style="max-height:170px"></div><span class="tag y" style="align-self:flex-start">${h.night}</span><h2>${h.name}</h2>${h.ko ? `<div class="name-ko" lang="ko">${h.ko}</div><div lang="ko">${h.addr}</div>` : `<label class="f">確定是哪一間<select data-c="hotel1"><option value="">還沒通知</option>${h.list.map(x => `<option ${Sync.get('hotel1').name === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label>`}${li(h.tips)}${h.ko ? `<div class="btns"><button class="btn s" data-a="taxi" data-v="${h.id}">給計程車司機看</button>${ext(nav(h.q), 'NAVER 地圖', 'i')}</div>` : ''}</section>`).join('') + `<div class="note">金浦的飯店有兩間連在一起。上面的地址是同一個區域，最後以房卡上寫的那一間為準。</div>`],
 map: ['地圖', () => mapSvg() + `<section class="card"><h2>用 NAVER 導航</h2><p class="sub">韓國人都用 NAVER，營業狀況和留言比較準。</p><div>${D.map.map(p => `<div class="phr"><div><div class="z">${p[0]}</div><div class="sub" lang="ko">${p[3]}</div></div>${ext(nav(p[3]), '打開')}</div>`).join('')}</div></section><div class="note">滑雪場、草莓園、汗蒸幕是哪一間，行程表沒有寫，所以沒有標在地圖上。直線只是示意，不是實際道路。</div>`],
 pack: ['打包清單', () => {
   const w = packW || me() || 'xuanyu', all = LS.get('pack', {}), s = all[w] || {}, T = D.pack.reduce((a, c) => a + c.l.length, 0), n = Object.values(s).filter(Boolean).length;

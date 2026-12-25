@@ -138,16 +138,22 @@ async function pullRate() {
 /* ---------- 天氣 ---------- */
 const wxDesc = c => c === 0 ? ['晴', 'sun'] : c <= 2 ? ['晴時多雲', 'sun'] : c <= 48 ? [c > 3 ? '有霧' : '陰', 'cloud'] : c >= 71 && c <= 77 || c === 85 || c === 86 ? ['下雪', 'snow'] : c >= 95 ? ['雷雨', 'rain'] : c === 56 || c === 57 || c === 66 || c === 67 ? ['凍雨', 'rain'] : ['有雨', 'rain'];
 const wxIcon = k => { const cl = '<path d="M14 34C4 34 5 21 15 22C17 11 32 10 34 21C45 19 46 34 36 34Z" fill="#fff" stroke="#2b1d14" stroke-width="3"/>'; return `<svg width="48" height="48" viewBox="0 0 48 48" aria-hidden="true">${{ sun: '<circle cx="24" cy="24" r="10" fill="#ffc93c" stroke="#2b1d14" stroke-width="3"/><path d="M24 4v5M24 39v5M4 24h5M39 24h5M10 10l3 3M35 35l3 3M38 10l-3 3M13 35l-3 3" stroke="#2b1d14" stroke-width="3" stroke-linecap="round"/>', cloud: cl, rain: cl + '<path d="M16 39l-2 5M25 39l-2 5M34 39l-2 5" stroke="#2f7ed8" stroke-width="3.500" stroke-linecap="round"/>', snow: cl + '<g fill="#5cc3e8" stroke="#2b1d14" stroke-width="1.500"><circle cx="15" cy="42" r="3"/><circle cx="25" cy="42" r="3"/><circle cx="35" cy="42" r="3"/></g>' }[k]}</svg>`; };
-async function pullWx() {
-  const w = LS.get('wx', {}); if (w.t && Date.now() - w.t < 3600e3) return;
+async function pullWx(force) {
+  const w = LS.get('wx', {}); if (!force && w.t && Date.now() - w.t < 1200e3) return true;
   const K = Object.keys(D.places), q = f => K.map(k => D.places[k][f]).join(',');
   try {
     const j = await (await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${q('lat')}&longitude=${q('lon')}&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_speed_10m_max&timezone=Asia%2FSeoul&forecast_days=16`)).json();
-    if (Array.isArray(j)) { LS.set('wx', { t: Date.now(), d: Object.fromEntries(K.map((k, i) => [k, { c: j[i].current, y: j[i].daily }])) }); refresh(['home', 'weather', 'plan']); }
+    if (Array.isArray(j)) { LS.set('wx', { t: Date.now(), d: Object.fromEntries(K.map((k, i) => [k, { c: j[i].current, y: j[i].daily }])) }); refresh(['home', 'weather', 'plan']); return true; }
   } catch { }
+  return false;
 }
 function wxDay(k, date) { const y = LS.get('wx', {}).d?.[k]?.y, i = y ? y.time.indexOf(date) : -1; if (i < 0 || y.temperature_2m_max[i] == null) return null; const [t, ic] = wxDesc(y.weather_code[i]); return { t, ic, hi: Math.round(y.temperature_2m_max[i]), lo: Math.round(y.temperature_2m_min[i]), p: y.precipitation_probability_max[i], w: Math.round(y.wind_speed_10m_max[i]) }; }
-const wxRow = (k, date, label) => { const p = D.places[k], w = wxDay(k, date); return `<div class="wx">${wxIcon(w ? w.ic : 'cloud')}<div><div>${label}・${p.name}</div><div class="sub">${w ? `${w.t}${w.p != null ? `，降雨雪 ${w.p}%` : ''}，風 ${w.w} km/h` : '一月平均' + (p.about ? '（約略）' : '') + '，出發前 16 天會變成預報'}</div></div><div class="tp">${w ? w.hi : p.hi}°<i> ${w ? w.lo : p.lo}°</i></div></div>`; };
+const wxAt = t => new Date(t).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
+const wxRow = (k, date, label) => {
+  const p = D.places[k], w = wxDay(k, date), W = LS.get('wx', {}), x = W.d?.[k]?.c, md = +date.slice(5, 7) + '/' + +date.slice(8), n = x && wxDesc(x.weather_code), old = x && Date.now() - W.t > 7200e3;
+  return `<div class="wxr"><div class="wxh">${label}・${p.name}</div><div class="wx2"><div class="now"><span class="tag">${old ? '上次抓到' : '現在'}</span>${x ? `<div class="r">${wxIcon(n[1])}<b>${Math.round(x.temperature_2m)}°</b></div><div class="sub">${n[0]}，體感 ${Math.round(x.apparent_temperature)}°${old ? '<br>' + wxAt(W.t) : ''}</div>` : '<div class="sub">有網路才抓得到</div>'}</div><div><span class="tag ${w ? 'y' : ''}">${w ? md + ' 預報' : '一月平均'}</span><div class="r">${w ? wxIcon(w.ic) : ''}<b>${w ? w.hi : p.hi}°<i>／${w ? w.lo : p.lo}°</i></b></div><div class="sub">${w ? w.t + (w.p != null ? `，降雨雪 ${w.p}%` : '') : (p.about ? '約略值，' : '') + wxOpen(date)}</div></div></div></div>`;
+};
+const wxOpen = date => { const o = new Date(Date.parse(date + 'T00:00:00Z') - 15 * 864e5); return Date.now() < +o ? `${o.getUTCMonth() + 1}/${o.getUTCDate()} 起換成預報` : '連上網路會換成預報'; };
 
 /* ---------- 小元件 ---------- */
 const li = (a, c = '') => `<ul class="list ${c}">${a.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
@@ -271,9 +277,9 @@ pack: ['打包清單', () => {
 }],
 know: ['出發須知', () => D.know.map(k => `<section class="card"><h2>${k.t}</h2>${li(k.l)}${k.link ? `<div class="btns">${ext(k.link[1], k.link[0])}</div>` : ''}</section>`).join('') + '<p class="sub">入境、行動電源、退稅的規定是 2026/12/24 查的，出發前一週再確認一次。</p>'],
 weather: ['天氣', () => {
-  const w = LS.get('wx', {}), c = w.d;
+  const w = LS.get('wx', {});
   return `<section class="card ice"><h2>五天天氣</h2><div>${D.days.map(d => wxRow(d.wx, d.date, +d.date.slice(5, 7) + '/' + +d.date.slice(8) + '（' + d.wd + '）')).join('')}</div></section>
-  <section class="card"><h2>現在幾度</h2>${c ? `<div>${Object.entries(D.places).map(([k, p]) => { const x = c[k].c, [t, ic] = wxDesc(x.weather_code); return `<div class="wx">${wxIcon(ic)}<div>${p.name}<div class="sub">${t}，體感 ${Math.round(x.apparent_temperature)}°，風 ${Math.round(x.wind_speed_10m)} km/h</div></div><div class="tp">${Math.round(x.temperature_2m)}°</div></div>`; }).join('')}</div><p class="sub">資料：Open-Meteo，${new Date(w.t).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })} 更新</p>` : '<div class="empty">要有網路才抓得到，連上後會自動更新</div>'}</section>
+  <section class="card"><p class="sub">左邊是現在的溫度，右邊是那天的最高／最低溫。資料來自 Open-Meteo 氣象模型，跟現場溫度計會差一點。${w.t ? '<br>上次更新：' + wxAt(w.t) : ''}</p><div class="btns"><button class="btn s" data-a="wxNow">馬上更新溫度</button></div></section>
   <section class="card"><h2>怎麼穿</h2>${li(['零度以上：發熱衣＋毛衣＋羽絨外套。', '零下：再加毛帽、脖圍、手套，褲子裡穿發熱褲。', '零下十度：雪衣雪褲、雪靴、兩雙襪子、臉也要包。', '室內暖氣很強，每一層都要好脫。'])}</section>`;
 }],
 roll: ['集合點名', () => {
@@ -406,6 +412,7 @@ const A = {
   roll: v => { const m = Sync.get('roll').m || {}; Sync.put('roll', { m: { [v]: !m[v] } }); try { navigator.vibrate?.(30); } catch { } render(true); if (D.crew.every(c => (Sync.get('roll').m || {})[c.id])) toast('全員到齊，出發！'); }, rollx: () => { Sync.put('roll', { m: Object.fromEntries(D.crew.map(c => [c.id, false])) }); render(true); }, rollAll: () => { Sync.put('roll', { m: Object.fromEntries(D.crew.map(c => [c.id, true])) }); render(true); toast('全員到齊，出發！'); },
   fish: (v, b) => { const n = Sync.get('fish').n || {}; Sync.put('fish', { n: { [v]: Math.max(0, (n[v] || 0) + +b.dataset.n) } }); render(true); },
   mis: v => { const w = me() || 'xuanyu', a = LS.get('mis', {}); a[w] = a[w] || {}; a[w][v] = !a[w][v]; LS.set('mis', a); render(true); if (a[w][v]) toast('任務達成！'); }, shot: v => tog('shot', v), shotm: v => { shotM = v; render(true); },
+  wxNow: async () => { toast(await pullWx(true) ? '溫度已更新' : '抓不到，等有網路再試'); },
   cpAsk: () => copy(askText(), '提示詞已複製，貼到 ChatGPT'), cpLy: () => copy(lyText(), '歌詞已複製'), cpSt: () => copy(D.song.style, '曲風已複製'),
   lost: () => { const c = LS.get('sos', {}), w = M[me()]; modal('走失卡', `<div class="show-ko" lang="ko" style="font-size:clamp(26px,8vw,38px);padding:2px 0">저는 대만에서 왔어요.<br>길을 잃었어요.<br>전화해 주세요!</div><p style="text-align:center">我從台灣來，我走失了，請幫我打電話。</p>${w ? `<div style="display:flex;align-items:center;justify-content:center;gap:12px"><img src="${face(w.id)}" alt="" width="74" style="border:3px solid var(--ink);border-radius:15px"><span style="font-size:28px">${w.name}</span></div>` : ''}${[['p1', '軒宇家'], ['p2', '老吳家'], ['lead', '領隊']].filter(x => c[x[0]]).map(x => `<a class="btn red full" style="font-size:24px" href="tel:${esc(c[x[0]].replace(/[^\d+]/g, ''))}">${x[1]} ${esc(c[x[0]])}</a>`).join('') || '<div class="warn">還沒填電話。關掉這張，先在「我們自己的電話」填好。</div>'}<p class="sub">不要亂跑，留在原地，找穿制服的人或店員。</p>`); }
 };
@@ -426,6 +433,7 @@ document.addEventListener('change', e => {
 $('#back').onclick = () => { if (history.length > 1 && document.referrer !== 'x') history.back(); else location.hash = '#/home'; };
 $('#me').onclick = pickMe; addEventListener('hashchange', () => { closeModal(); render(); });
 addEventListener('online', () => { pullWx(); pullRate(); const c = LS.get('code', ''); if (c && Sync.st === 'err') Sync.join(c); });
+setInterval(() => { if (!document.hidden) pullWx(); }, 300e3);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { tick(); pullWx(); pullRate(); } });
 
 /* ---------- 啟動 ---------- */

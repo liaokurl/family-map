@@ -297,16 +297,15 @@ mission: ['任務與漁獲', () => {
   ${[1, 2, 3, 4, 5].map(d => `<section class="card"><h2>第 ${d} 天</h2><div class="stamps">${D.missions.map((x, i) => [x, i]).filter(([x]) => x[0] === d).map(([x, i]) => `<button class="stamp ${s[i] ? 'on' : ''}" data-a="mis" data-v="${i}" aria-pressed="${!!s[i]}">${x[1]}</button>`).join('')}</div></section>`).join('')}`;
 }],
 shoot: ['拍攝分鏡', () => {
-  const s = LS.get('shot', {}), n = D.shots.filter((_, i) => s[i]).length, L = D.shots.map((x, i) => [x, i]); if (shotM === 'day') L.sort((a, b) => (a[0][0] || 9) - (b[0][0] || 9));
+  const s = LS.get('shot2', {}), n = D.shots.filter((_, i) => s[i]).length, L = D.shots.map((x, i) => [x, i]); if (shotM === 'day') L.sort((a, b) => (a[0][0] || 9) - (b[0][0] || 9));
   let last = null;
   return `<section class="card yel"><h2>已拍 ${n}／${D.shots.length}</h2>${bar(n, D.shots.length)}<p class="sub">跟主題曲〈${D.song.title}〉對好的鏡頭。全部拍直式，每個鏡頭多錄 3 秒。</p><div class="seg"><button class="${shotM === 'ly' ? 'on' : ''}" data-a="shotm" data-v="ly">照歌詞</button><button class="${shotM === 'day' ? 'on' : ''}" data-a="shotm" data-v="day">照天數</button></div></section>
   ${L.map(([x, i]) => { const h = shotM === 'day' && x[0] !== last ? `<h2 style="font-size:22px">${x[0] ? '第 ' + x[0] + ' 天' : '每天都拍'}</h2>` : ''; last = x[0]; return h + `<section class="card ${s[i] ? 'green' : ''}" style="padding-block:10px"><button class="ck ${s[i] ? 'on' : ''}" data-a="shot" data-v="${i}" aria-pressed="${!!s[i]}" style="padding:2px 0;align-items:flex-start"><i></i><span style="text-decoration:none;color:var(--ink)"><b style="font-weight:normal;font-size:20px">${esc(x[1])}</b><br><span class="tag i">${x[0] ? '第 ' + x[0] + ' 天' : '每天'}・${x[2]}</span><br>${esc(x[3])}</span></button></section>`; }).join('')}`;
 }],
 song: ['主題曲', () => {
   const S = D.song;
-  return `<div class="cover"><img src="img/cover.webp" alt="" style="aspect-ratio:5/2;object-position:50% 100%"></div><section class="card yel"><h2><img src="${ICON.song}" alt="">〈${S.title}〉</h2><p>${S.why}</p><div class="btns"><button class="btn" data-a="cpAsk">複製 ChatGPT 提示詞（含歌詞）</button><button class="btn w" data-a="cpLy">只複製歌詞</button><button class="btn w" data-a="cpSt">複製曲風</button></div></section>
-  <section class="card"><div class="ly">${S.parts.map(([p, l]) => `<div class="p">[${esc(p)}]</div>${l.map(x => `<div>${esc(x)}</div>`).join('')}`).join('')}</div></section>
-  <section class="card"><h2>怎麼做成歌</h2><h3>用 ChatGPT</h3><p>按「複製 ChatGPT 提示詞」整段貼上。ChatGPT 自己不會唱，要先裝音樂外掛；沒裝的話它會告訴你。</p><h3>用 Suno</h3><ol class="num"><li>選自訂模式，歌名填「${S.title}」。</li><li>歌詞欄貼「只複製歌詞」，中括號裡的英文是給 Suno 看的，不會唱出來。</li><li>曲風欄貼「複製曲風」。</li><li>多生幾版，挑點名那一段最清楚的。</li></ol><h3>曲風</h3><p class="note">${S.style}</p><h3>不要的（排除欄）</h3><p class="note">${S.avoid}</p></section><div class="btns">${link('#/shoot', '對應的拍攝分鏡')}</div>`;
+  return `<div class="cover"><img src="img/cover.webp" alt="" style="aspect-ratio:5/2;object-position:50% 100%"></div><section class="card yel"><h2><img src="${ICON.song}" alt="">〈${S.title}〉</h2><p>${S.why}</p><div class="btns"><button class="btn" data-a="cpLy">複製歌詞</button>${link('#/shoot', '拍攝分鏡', 'w')}</div></section>
+  <section class="card"><div class="ly">${S.ly.split('\n\n').map(v => `<div style="margin-bottom:22px">${v.split('\n').map(x => `<div>${esc(x)}</div>`).join('')}</div>`).join('')}</div></section>`;
 }],
 sos: ['緊急聯絡', () => {
   const c = LS.get('sos', {}), t = (n, a, b) => `<a class="sosn${n.length > 5 ? ' long' : ''}" href="tel:${n.replace(/[^\d+]/g, '')}"><b>${n}</b><span>${a}<br><small>${b}</small></span></a>`;
@@ -377,8 +376,7 @@ function tick() {
   $('#clock').textContent = kst().slice(11, 16); const c = $('#count'); if (!c) return;
   const s = Math.max(0, Math.floor((START - now()) / 1000)); c.innerHTML = [[Math.floor(s / 86400), '天'], [Math.floor(s / 3600) % 24, '時'], [Math.floor(s / 60) % 60, '分'], [s % 60, '秒']].map(([v, u]) => `<div>${v}<small>${u}</small></div>`).join('');
 }
-const lyText = () => D.song.parts.map(([p, l]) => `[${p}]` + (l.length ? '\n' + l.join('\n') : '')).join('\n\n');
-const askText = () => { const S = D.song, m = { T: S.title, S: S.style, A: S.avoid, L: lyText() }; return S.ask.replace(/\{([TSAL])\}/g, (_, k) => m[k]); };
+const lyText = () => D.song.title + '\n\n' + D.song.ly;
 const base = () => location.origin + location.pathname;
 
 /* ---------- 事件 ---------- */
@@ -412,9 +410,9 @@ const A = {
   packw: v => { packW = v; render(true); }, pack: v => { const w = packW || me() || 'xuanyu', a = LS.get('pack', {}); a[w] = a[w] || {}; a[w][v] = !a[w][v]; LS.set('pack', a); render(true); }, packx: (v, b) => { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = '再按一次就清空'; return; } const w = packW || me() || 'xuanyu', a = LS.get('pack', {}); a[w] = {}; LS.set('pack', a); render(true); },
   roll: v => { const m = Sync.get('roll').m || {}; Sync.put('roll', { m: { [v]: !m[v] } }); try { navigator.vibrate?.(30); } catch { } render(true); if (D.crew.every(c => (Sync.get('roll').m || {})[c.id])) toast('全員到齊，出發！'); }, rollx: () => { Sync.put('roll', { m: Object.fromEntries(D.crew.map(c => [c.id, false])) }); render(true); }, rollAll: () => { Sync.put('roll', { m: Object.fromEntries(D.crew.map(c => [c.id, true])) }); render(true); toast('全員到齊，出發！'); },
   fish: (v, b) => { const n = Sync.get('fish').n || {}; Sync.put('fish', { n: { [v]: Math.max(0, (n[v] || 0) + +b.dataset.n) } }); render(true); },
-  mis: v => { const w = me() || 'xuanyu', a = LS.get('mis', {}); a[w] = a[w] || {}; a[w][v] = !a[w][v]; LS.set('mis', a); render(true); if (a[w][v]) toast('任務達成！'); }, shot: v => tog('shot', v), shotm: v => { shotM = v; render(true); },
+  mis: v => { const w = me() || 'xuanyu', a = LS.get('mis', {}); a[w] = a[w] || {}; a[w][v] = !a[w][v]; LS.set('mis', a); render(true); if (a[w][v]) toast('任務達成！'); }, shot: v => tog('shot2', v), shotm: v => { shotM = v; render(true); },
   wxNow: async () => { toast(await pullWx(true) ? '溫度已更新' : '抓不到，等有網路再試'); },
-  cpAsk: () => copy(askText(), '提示詞已複製，貼到 ChatGPT'), cpLy: () => copy(lyText(), '歌詞已複製'), cpSt: () => copy(D.song.style, '曲風已複製'),
+  cpLy: () => copy(lyText(), '歌詞已複製'),
   lost: () => { const c = LS.get('sos', {}), w = M[me()]; modal('走失卡', `<div class="show-ko" lang="ko" style="font-size:clamp(26px,8vw,38px);padding:2px 0">저는 대만에서 왔어요.<br>길을 잃었어요.<br>전화해 주세요!</div><p style="text-align:center">我從台灣來，我走失了，請幫我打電話。</p>${w ? `<div style="display:flex;align-items:center;justify-content:center;gap:12px"><img src="${face(w.id)}" alt="" width="74" style="border:3px solid var(--ink);border-radius:15px"><span style="font-size:28px">${w.name}</span></div>` : ''}${[['p1', '軒宇家'], ['p2', '老吳家'], ['lead', '領隊']].filter(x => c[x[0]]).map(x => `<a class="btn red full" style="font-size:24px" href="tel:${esc(c[x[0]].replace(/[^\d+]/g, ''))}">${x[1]} ${esc(c[x[0]])}</a>`).join('') || '<div class="warn">還沒填電話。關掉這張，先在「我們自己的電話」填好。</div>'}<p class="sub">不要亂跑，留在原地，找穿制服的人或店員。</p>`); }
 };
 document.addEventListener('click', e => { if (e.target.id === 'modal') return closeModal(); const b = e.target.closest('[data-a]'); if (b && A[b.dataset.a]) A[b.dataset.a](b.dataset.v, b); });
@@ -445,5 +443,5 @@ drawMe(); render(); setInterval(tick, 1000); pullWx(); pullRate();
 if (LS.get('code', '') && Sync.st === 'off') Sync.join(LS.get('code', ''));
 if (!me() && !LS.get('hi', 0)) { LS.set('hi', 1); if (!location.hash.startsWith('#/join')) pickMe(); }
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => { });
-window.HC = { settle, Sync, lyText, askText };
+window.HC = { settle, Sync, lyText };
 })();

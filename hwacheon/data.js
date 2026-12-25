@@ -11,8 +11,8 @@ fams: [
 crew: [
   { id: 'xuanyu', name: '軒宇', fam: 'A' },
   { id: 'peiyi', name: '佩怡', fam: 'A' },
-  { id: 'meimei', name: '喬喬', fam: 'A' },
-  { id: 'qiaoqing', name: '晴晴', fam: 'A' },
+  { id: 'meimei', name: '喬喬', fam: 'A', pic: 'qiao-blue' },
+  { id: 'qiaoqing', name: '晴晴', fam: 'A', pic: 'qing-purple' },
   { id: 'laowu', name: '老吳', fam: 'B' },
   { id: 'xianmie', name: '弦咩', fam: 'B' },
   { id: 'miqing', name: '米晴', fam: 'B' },

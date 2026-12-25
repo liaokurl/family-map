@@ -10,7 +10,7 @@ const LS = {
 const fmt = n => Math.round(n).toLocaleString('en-US');
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const M = Object.fromEntries(D.crew.map(c => [c.id, c]));
-const face = id => `img/crew/${id}.webp`;
+const face = id => `img/crew/${M[id].pic || id}.webp`;
 const spotImg = n => `img/spot/${n}.${['plane', 'strawberry', 'icefish', 'ski', 'sauna', 'castle'].includes(n) ? 'webp' : 'svg'}`;
 const nav = q => 'https://map.naver.com/p/search/' + encodeURIComponent(q);
 const ICON = {

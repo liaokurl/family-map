@@ -43,12 +43,23 @@ const closeModal = () => { $('#modal').hidden = true; $('#modal').innerHTML = ''
 /* ---------- 朗讀 ---------- */
 let voices = []; const loadV = () => { try { voices = speechSynthesis.getVoices(); } catch { } }; loadV();
 try { speechSynthesis.onvoiceschanged = loadV; } catch { }
-const hush = () => { try { speechSynthesis.cancel(); } catch { } document.querySelectorAll('.rd.on').forEach(b => b.classList.remove('on')); };
+/* 韓語是錄好的聲音檔（audio/ko.json），手機沒裝韓語語音也能唸；沒錄到的句子才用手機語音 */
+const clip = new Audio(); let clips = null;
+const loadK = () => clips || (clips = fetch('audio/ko.json').then(r => { if (!r.ok) throw 0; return r.json(); }).then(j => (loadK.d = j)).catch(() => { clips = null; }));
+const hush = () => { clip.pause(); speak.n++; try { speechSynthesis.cancel(); } catch { } document.querySelectorAll('.rd.on').forEach(b => b.classList.remove('on')); };
 function speak(text, lang, btn, rate = .85) {
   const was = btn?.classList.contains('on'); hush(); if (was) return;
+  if (lang === 'ko') {
+    const n = speak.n, play = () => { const c = loadK.d?.[text]; if (!c) return false; btn?.classList.add('on'); Mu.duck(); clip.onended = clip.onerror = () => btn?.classList.remove('on'); clip.src = 'data:audio/mpeg;base64,' + c; clip.play().catch(() => btn?.classList.remove('on')); return true; };
+    if (loadK.d) { if (play()) return; } else { loadK().then(() => { if (n === speak.n && !play()) say(text, lang, btn, rate); }); return; }
+  }
+  say(text, lang, btn, rate);
+}
+speak.n = 0;
+function say(text, lang, btn, rate) {
   if (!('speechSynthesis' in window)) return toast('這支手機不支援朗讀，請直接給對方看大字卡');
   const v = voices.find(x => x.lang.replace('_', '-').toLowerCase().startsWith(lang.toLowerCase())) || voices.find(x => x.lang.slice(0, 2) === lang.slice(0, 2));
-  if (voices.length && !v) return toast(lang === 'ko' ? '手機沒有韓語語音，可到設定下載，或直接給對方看' : '手機沒有中文語音');
+  if (voices.length && !v) return toast(lang === 'ko' ? '這句現在唸不出來，請直接給對方看大字卡' : '手機沒有中文語音');
   const u = new SpeechSynthesisUtterance(text.replace(/\//g, ', ')); u.lang = lang === 'ko' ? 'ko-KR' : 'zh-TW'; if (v) u.voice = v; u.rate = rate;
   btn?.classList.add('on'); u.onend = u.onerror = () => btn?.classList.remove('on'); Mu.duck(); speechSynthesis.speak(u);
 }
@@ -456,11 +467,11 @@ const Mu = (() => {
   const set = v => { LS.set('bgm', v ? 1 : 0); if (v) { load(); go(); } else au.pause(); draw(); };
   ['touchmove', 'wheel'].forEach(e => addEventListener(e, () => { held = Date.now(); }, { passive: true }));
   ['click', 'touchend', 'keydown'].forEach(e => document.addEventListener(e, ev => { if (ev.target.closest?.('#bgm,#sPlay')) return; if (on()) { load(); go(); } }, true));
-  au.ontimeupdate = () => mark(); au.onpause = au.onplay = draw;
+  setInterval(() => { if (cur === 'song' && !au.paused) mark(); }, 80); au.onpause = au.onplay = draw;
   document.addEventListener('visibilitychange', () => { document.hidden ? au.pause() : go(); });
   addEventListener('pagehide', () => au.pause());
   /* 韓語發音、景點朗讀時音樂先停，唸完再接著播 */
-  setInterval(() => { let s = false; try { s = speechSynthesis.speaking || speechSynthesis.pending; } catch { } if (s && !talk) { talk = true; au.pause(); } else if (!s && talk) { talk = false; go(); } }, 400);
+  setInterval(() => { let s = !clip.paused && !clip.ended; try { s = s || speechSynthesis.speaking || speechSynthesis.pending; } catch { } if (s && !talk) { talk = true; au.pause(); } else if (!s && talk) { talk = false; go(); } }, 400);
   return { load, draw, mark, set, duck: () => { talk = true; au.pause(); }, flip: () => set(!on()), play: () => set(au.paused), seek: k => { const c = D.song.cue.find(x => x[1] === +k); if (!c || !ready) return; au.currentTime = c[0]; held = 0; set(1); mark(true); } };
 })();
 
@@ -469,7 +480,8 @@ $('#ver').textContent = D.ver;
 $('#menu').innerHTML = ORDER.map(k => `<a href="#/${k}" data-k="${k}"><img src="${ICON[k]}" alt="">${SHORT[k]}</a>`).join('');
 $('#tabs').innerHTML = [['home', '今天'], ['plan', '行程'], ['guide', '導覽'], ['ko', '韓語'], ['all', '全部']].map(([k, n]) => `<a href="#/${k}" data-k="${k}"><img src="${ICON[k]}" alt="">${n}</a>`).join('');
 $('#bgm').onclick = Mu.flip; Mu.draw();
-drawMe(); render(); setInterval(tick, 1000); if (LS.get('bgm', 1) !== 0) Mu.load(); pullWx(); pullRate();
+drawMe(); render(); setInterval(tick, 1000); if (LS.get('bgm', 1) !== 0) Mu.load();
+loadK(); pullWx(); pullRate();
 if (LS.get('code', '') && Sync.st === 'off') Sync.join(LS.get('code', ''));
 if (!me() && !LS.get('hi', 0)) { LS.set('hi', 1); if (!location.hash.startsWith('#/join')) pickMe(); }
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => { });

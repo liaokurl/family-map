@@ -50,7 +50,7 @@ function speak(text, lang, btn, rate = .85) {
   const v = voices.find(x => x.lang.replace('_', '-').toLowerCase().startsWith(lang.toLowerCase())) || voices.find(x => x.lang.slice(0, 2) === lang.slice(0, 2));
   if (voices.length && !v) return toast(lang === 'ko' ? '手機沒有韓語語音，可到設定下載，或直接給對方看' : '手機沒有中文語音');
   const u = new SpeechSynthesisUtterance(text.replace(/\//g, ', ')); u.lang = lang === 'ko' ? 'ko-KR' : 'zh-TW'; if (v) u.voice = v; u.rate = rate;
-  btn?.classList.add('on'); u.onend = u.onerror = () => btn?.classList.remove('on'); speechSynthesis.speak(u);
+  btn?.classList.add('on'); u.onend = u.onerror = () => btn?.classList.remove('on'); Mu.duck(); speechSynthesis.speak(u);
 }
 
 /* ---------- 複製、分享 ---------- */
@@ -303,9 +303,9 @@ shoot: ['拍攝分鏡', () => {
   ${L.map(([x, i]) => { const h = shotM === 'day' && x[0] !== last ? `<h2 style="font-size:22px">${x[0] ? '第 ' + x[0] + ' 天' : '每天都拍'}</h2>` : ''; last = x[0]; return h + `<section class="card ${s[i] ? 'green' : ''}" style="padding-block:10px"><button class="ck ${s[i] ? 'on' : ''}" data-a="shot" data-v="${i}" aria-pressed="${!!s[i]}" style="padding:2px 0;align-items:flex-start"><i></i><span style="text-decoration:none;color:var(--ink)"><b style="font-weight:normal;font-size:20px">${esc(x[1])}</b><br><span class="tag i">${x[0] ? '第 ' + x[0] + ' 天' : '每天'}・${x[2]}</span><br>${esc(x[3])}</span></button></section>`; }).join('')}`;
 }],
 song: ['主題曲', () => {
-  const S = D.song;
-  return `<div class="cover"><img src="img/cover.webp" alt="" style="aspect-ratio:5/2;object-position:50% 100%"></div><section class="card yel"><h2><img src="${ICON.song}" alt="">〈${S.title}〉</h2><p>${S.why}</p><div class="btns"><button class="btn" data-a="cpLy">複製歌詞</button>${link('#/shoot', '拍攝分鏡', 'w')}</div></section>
-  <section class="card"><div class="ly">${S.ly.split('\n\n').map(v => `<div style="margin-bottom:22px">${v.split('\n').map(x => `<div>${esc(x)}</div>`).join('')}</div>`).join('')}</div></section>`;
+  const S = D.song; let n = 0;
+  return `<div class="cover"><img src="img/cover.webp" alt="" style="aspect-ratio:5/2;object-position:50% 100%"></div><section class="card yel"><h2><img src="${ICON.song}" alt="">〈${S.title}〉</h2><p>${S.why}</p><div class="sbar"><i id="sBar"></i></div><div class="btns"><button class="btn red" id="sPlay" data-a="sPlay">播放</button><button class="btn w" data-a="cpLy">複製歌詞</button>${link('#/shoot', '拍攝分鏡', 'w')}</div><p class="sub">點歌詞可以跳到那一句。</p></section>
+  <section class="card"><div class="ly">${S.ly.split('\n\n').map(v => `<div style="margin-bottom:22px">${v.split('\n').map(x => `<div data-a="sSeek" data-v="${n}" data-i="${n++}">${esc(x)}</div>`).join('')}</div>`).join('')}</div></section>`;
 }],
 sos: ['緊急聯絡', () => {
   const c = LS.get('sos', {}), t = (n, a, b) => `<a class="sosn${n.length > 5 ? ' long' : ''}" href="tel:${n.replace(/[^\d+]/g, '')}"><b>${n}</b><span>${a}<br><small>${b}</small></span></a>`;
@@ -368,6 +368,7 @@ function render(keep) {
   document.querySelectorAll('#tabs a,#menu a').forEach(a => { const on = a.dataset.k === cur || (a.parentNode.id === 'tabs' && a.dataset.k === 'all' && !['home', 'plan', 'guide', 'ko'].includes(cur)); a.classList.toggle('on', on); on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
   if (keep) scroller().scrollTop = y; else if (prev !== cur + '/' + arg || !keep) { scroller().scrollTop = 0; hush(); }
   if (cur === 'plan' && arg && !keep) document.getElementById('d' + arg)?.scrollIntoView();
+  if (cur === 'song') { Mu.draw(); Mu.mark(true); }
   tick();
 }
 const scroller = () => innerWidth >= 900 ? $('#main') : document.scrollingElement;
@@ -384,6 +385,7 @@ let bip = null; addEventListener('beforeinstallprompt', e => { e.preventDefault(
 const tog = (k, i) => { const o = LS.get(k, {}); o[i] = !o[i]; LS.set(k, o); render(true); };
 const showCard = (k, z, r, i) => { const f = LS.get('fav', []); modal('給對方看', `<div class="show-ko" lang="ko">${esc(k)}</div><p style="text-align:center;font-size:21px">${esc(z)}</p>${r ? `<p class="sub" style="text-align:center">${esc(r)}</p>` : ''}<div class="btns" style="justify-content:center"><button class="btn red" data-a="sayko" data-v="${esc(k)}">唸出來</button>${i != null ? `<button class="btn w" data-a="fav" data-v="${i}">${f.includes(i) ? '從最愛移除' : '加到最愛'}</button>` : ''}</div>`); };
 const A = {
+  sPlay: () => Mu.play(), sSeek: v => Mu.seek(v),
   close: closeModal, me: v => { LS.set('me', v); packW = null; drawMe(); closeModal(); const c = LS.get('pend', ''); if (c) { LS.set('pend', ''); Sync.join(c); } render(true); toast(M[v].name + '，報到！'); }, who: pickMe,
   duty: () => { LS.set('dutyShift', LS.get('dutyShift', 0) + 1); render(true); },
   install: () => { if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) return toast('已經裝好了'); if (bip) { bip.prompt(); bip = null; return; } const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); modal('安裝到桌面', ios ? '<ol class="num"><li>用 Safari 打開這個網站。</li><li>按下方中間的「分享」。</li><li>往下滑，選「加入主畫面」。</li></ol>' : '<ol class="num"><li>用 Chrome 打開這個網站（從 LINE 打開的話，先選「用瀏覽器開啟」）。</li><li>按右上角的三個點。</li><li>選「加到主畫面」或「安裝應用程式」。</li></ol>'); },
@@ -435,11 +437,39 @@ addEventListener('online', () => { pullWx(); pullRate(); const c = LS.get('code'
 setInterval(() => { if (!document.hidden) pullWx(); }, 300e3);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { tick(); pullWx(); pullRate(); } });
 
+/* ---------- 背景音樂：打開就播，手機擋自動播放時，第一次點畫面才開始；抓不到歌也不影響其他功能 ---------- */
+const Mu = (() => {
+  const au = new Audio(); au.loop = true; au.preload = 'auto'; let ready = false, talk = false, line = -1, held = 0;
+  const on = () => LS.get('bgm', 1) !== 0;
+  const go = () => { if (ready && on() && !talk && !document.hidden && au.paused) au.play().then(draw).catch(() => { }); };
+  const load = () => { if (ready || load.b) return; load.b = 1; fetch(D.song.file).then(r => { if (!r.ok) throw 0; return r.blob(); }).then(b => { au.src = URL.createObjectURL(b.type.startsWith('audio') ? b : new Blob([b], { type: 'audio/mp4' })); ready = true; go(); }).catch(() => { load.b = 0; }); };
+  const draw = () => {
+    const b = $('#bgm'), o = on(); b.classList.toggle('off', !o); b.setAttribute('aria-pressed', o); b.setAttribute('aria-label', o ? '關掉背景音樂' : '打開背景音樂');
+    const p = $('#sPlay'); if (p) p.textContent = au.paused ? '播放' : '暫停';
+  };
+  const mark = force => {
+    if (cur !== 'song') return; const bar = $('#sBar'); if (!bar) return; const t = au.currentTime, d = au.duration || 1; bar.style.width = t / d * 100 + '%';
+    let k = -1; for (const [s, i] of D.song.cue) { if (s > t) break; k = i; } if (k === line && !force) return; line = k;
+    document.querySelectorAll('.ly .now').forEach(x => x.classList.remove('now')); const el = document.querySelector(`.ly [data-i="${k}"]`); if (!el) return; el.classList.add('now');
+    if (!au.paused && Date.now() - held > 5000) { const r = el.getBoundingClientRect(); if (r.top < 90 || r.bottom > innerHeight * .7) { const s = scroller(); s.scrollTo({ top: s.scrollTop + r.top - innerHeight * .38, behavior: 'smooth' }); } }
+  };
+  const set = v => { LS.set('bgm', v ? 1 : 0); if (v) { load(); go(); } else au.pause(); draw(); };
+  ['touchmove', 'wheel'].forEach(e => addEventListener(e, () => { held = Date.now(); }, { passive: true }));
+  ['click', 'touchend', 'keydown'].forEach(e => document.addEventListener(e, ev => { if (ev.target.closest?.('#bgm,#sPlay')) return; if (on()) { load(); go(); } }, true));
+  au.ontimeupdate = () => mark(); au.onpause = au.onplay = draw;
+  document.addEventListener('visibilitychange', () => { document.hidden ? au.pause() : go(); });
+  addEventListener('pagehide', () => au.pause());
+  /* 韓語發音、景點朗讀時音樂先停，唸完再接著播 */
+  setInterval(() => { let s = false; try { s = speechSynthesis.speaking || speechSynthesis.pending; } catch { } if (s && !talk) { talk = true; au.pause(); } else if (!s && talk) { talk = false; go(); } }, 400);
+  return { load, draw, mark, set, duck: () => { talk = true; au.pause(); }, flip: () => set(!on()), play: () => set(au.paused), seek: k => { const c = D.song.cue.find(x => x[1] === +k); if (!c || !ready) return; au.currentTime = c[0]; held = 0; set(1); mark(true); } };
+})();
+
 /* ---------- 啟動 ---------- */
 $('#ver').textContent = D.ver;
 $('#menu').innerHTML = ORDER.map(k => `<a href="#/${k}" data-k="${k}"><img src="${ICON[k]}" alt="">${SHORT[k]}</a>`).join('');
 $('#tabs').innerHTML = [['home', '今天'], ['plan', '行程'], ['guide', '導覽'], ['ko', '韓語'], ['all', '全部']].map(([k, n]) => `<a href="#/${k}" data-k="${k}"><img src="${ICON[k]}" alt="">${n}</a>`).join('');
-drawMe(); render(); setInterval(tick, 1000); pullWx(); pullRate();
+$('#bgm').onclick = Mu.flip; Mu.draw();
+drawMe(); render(); setInterval(tick, 1000); if (LS.get('bgm', 1) !== 0) Mu.load(); pullWx(); pullRate();
 if (LS.get('code', '') && Sync.st === 'off') Sync.join(LS.get('code', ''));
 if (!me() && !LS.get('hi', 0)) { LS.set('hi', 1); if (!location.hash.startsWith('#/join')) pickMe(); }
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => { });
